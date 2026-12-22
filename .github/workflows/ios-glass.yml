@@ -288,7 +288,10 @@ jobs:
               plutil -extract CFBundleVersion raw "$MAIN/Info.plist"
               file "$MAIN/Piko"
               grep -aq UITabBarController "$MAIN/Piko"
-              grep -aq 'piko.drive.' "$MAIN/Piko"
+              grep -Fq 'piko.drive.' iosApp/Piko/PikoHomeBar.swift
+              grep -aq 'createFileButton' "$MAIN/Piko"
+              unzip -t "$OUT" > "$RUNNER_TEMP/crc.log"
+              tail -1 "$RUNNER_TEMP/crc.log"
               if grep -aq PikoTabBackdrop "$MAIN/Piko"; then exit 1; fi
               echo "SDK $DT_SDK / minimum 15.0 / version $VERSION"
               plutil -extract CFBundleIdentifier raw "$MAIN/Info.plist"
