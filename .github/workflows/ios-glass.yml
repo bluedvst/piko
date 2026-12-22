@@ -1,0 +1,21 @@
+name: iOS glass validation
+on:
+  push:
+    branches: [feature/ios-liquid-glass]
+    paths: ['ui/**', 'ui-core/**', 'ui-drive/**', 'iosApp/**', '.github/workflows/ios-glass.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: glass-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ipa:
+    uses: ./.github/workflows/ios-ipa.yml
+    with:
+      version: '1.8.0'
+      version-code: '1008000'
+  simulator:
+    uses: ./.github/workflows/ios-native.yml
+    with:
+      sdk-main: false
