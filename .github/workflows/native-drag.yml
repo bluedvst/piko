@@ -1,0 +1,233 @@
+name: Native tab drag recording
+
+# 可复用模拟器测试工作流：由 test.yml 在主干推送、PR 与发版门控中调用，也保留面板手动独立触发入口。
+on:
+  push:
+    branches: [test/ios-native-tab-drag]
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-ios-native-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
+
+jobs:
+  simulator-tests:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      GRADLE_OPTS: '-Dorg.gradle.daemon=false'
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Xcode and Kotlin version
+        id: xcode-ver
+        shell: bash
+        run: |
+          echo "build=$(xcodebuild -version | awk '/Build version/ {print $3}')" >> "$GITHUB_OUTPUT"
+          echo "kotlin=$(sed -n 's/^kotlin *= *"\([^"]*\)".*/\1/p' gradle/libs.versions.toml)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Locate Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
+          test -d "$SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          printf 'sdk.dir=%s\n' "$SDK" > local.properties
+          if [ -d pikpak-kotlin ]; then
+            printf 'pikpak.sdk.dir=pikpak-kotlin\n' >> local.properties
+            printf 'sdk.dir=%s\n' "$SDK" > pikpak-kotlin/local.properties
+          fi
+
+      # setup-gradle 只缓存 ~/.gradle，不缓存 ~/.konan（K/N 编译器、LLVM 与系统框架静态缓存）。
+      # 按系统架构、Xcode 构建号与依赖版本哈希缓存，避免每次重下工具链并重编平台库缓存。
+      - name: Cache Kotlin/Native
+        uses: actions/cache@v5
+        with:
+          path: ~/.konan
+          key: konan-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode-ver.outputs.kotlin }}-${{ steps.xcode-ver.outputs.build }}-${{ hashFiles('gradle/libs.versions.toml', 'shared/src/nativeInterop/**', 'pikpak-kotlin/gradle/libs.versions.toml', 'pikpak-kotlin/src/**') }}
+          restore-keys: |
+            konan-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode-ver.outputs.kotlin }}-${{ steps.xcode-ver.outputs.build }}-
+
+      # 7 GiB macos-15 runner：限制单 worker 与堆上限并关闭单次 CI 的 Configuration Cache，
+      # 同时覆盖后续 xcodebuild 内嵌的 embedAndSignAppleFrameworkForXcode，避免与模拟器及 LLVM 争抢内存。
+      - name: Configure runner Gradle memory
+        shell: bash
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          path = Path("gradle.properties")
+          text = path.read_text()
+          overrides = {
+              "org.gradle.jvmargs": "-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8",
+              "kotlin.daemon.jvmargs": "-Xmx2g -XX:MaxMetaspaceSize=768m",
+              "org.gradle.workers.max": "1",
+              "org.gradle.configuration-cache": "false",
+          }
+          lines = [line for line in text.splitlines() if line.split("=", 1)[0] not in overrides]
+          lines.extend(f"{key}={value}" for key, value in overrides.items())
+          path.write_text("\n".join(lines) + "\n")
+          PYCODE
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Inject offline data and UI probes in this disposable simulator checkout only
+        run: |
+          xcodebuild -version
+          chmod +x gradlew
+          cp tools/glass/Preview.kt ui/src/iosMain/kotlin/dev/piko/ui/ios/
+          python3 - <<'PY'
+          from pathlib import Path
+          def edit(p,a,b):
+              path=Path(p)
+              data=path.read_text()
+              assert data.count(a)==1,a
+              path.write_text(data.replace(a,b))
+          edit("ui/build.gradle.kts","iosMain.dependencies {","iosMain.dependencies {\n                implementation(libs.ktor.client.mock)")
+          edit("ui/src/iosMain/kotlin/dev/piko/ui/ios/IosServices.kt","PikoClientManager(createIosSessionStore(keychainService), appScope)","previewManager(appScope)")
+          edit("ui/src/commonMain/kotlin/dev/piko/ui/PikoMainScaffold.kt", "    val shortcutFocus = remember { FocusRequester() }", """
+              LaunchedEffect(Unit) {
+                  while (!glassPlayRequested()) kotlinx.coroutines.delay(250)
+                  nav.playLocal("sample", "control.mp4", glassVideoPath)
+              }
+              val shortcutFocus = remember { FocusRequester() }""")
+          with open("ui/src/commonMain/kotlin/dev/piko/ui/PikoMainScaffold.kt", "a") as source:
+              source.write("""
+          internal var glassVideoPath = ""
+          internal var glassPlayRequested: () -> Boolean = { false }
+          """)
+          PY
+      - name: Cache MobileVLCKit SDK
+        uses: actions/cache@v5
+        with:
+          path: iosApp/build/mobilevlckit-3.7.3
+          key: mobilevlckit-3.7.3-${{ hashFiles('scripts/prepare_mobile_vlc.py') }}
+
+      - name: Build iOS 15 host
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          cp tools/glass/test-project.yml iosApp/project.yml
+          mkdir -p iosApp/PikoUITests
+          cp tools/glass/NativeTabDragTests.swift iosApp/PikoUITests/
+          cd iosApp
+          python3 ../scripts/prepare_mobile_vlc.py build/mobilevlckit-3.7.3
+          xcodegen generate
+          # 模拟器不能传 CODE_SIGNING_ALLOWED=NO：那会跳过 ProcessProductPackaging，导致二进制缺少
+          # __TEXT,__entitlements 段而在启动读 Keychain 时报 OSStatus=-34018；也不能事后用 codesign
+          # 直接写入受限受权（macOS AMFI 会以 error=162 拒绝启动）。显式指定模拟器原生 ad-hoc 签名
+          # （CODE_SIGN_IDENTITY="-" 且清空团队），由 Xcode 将模拟受权写入 __TEXT,__entitlements 段。
+          xcodebuild -project Piko.xcodeproj -scheme Piko -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/piko-ios" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="-" \
+            PROVISIONING_PROFILE_SPECIFIER="" DEVELOPMENT_TEAM="" PIKO_TEAM_ID="" \
+            build-for-testing 2>&1 | tee "$RUNNER_TEMP/piko-ios-build.log"
+          APP="$RUNNER_TEMP/piko-ios/Build/Products/Debug-iphonesimulator/Piko.app"
+          test -f "$APP/Piko"
+          MIN_OS=$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist")
+          test "$MIN_OS" = '15.0'
+          xcrun vtool -show-build "$APP/Piko" | tee "$RUNNER_TEMP/piko-ios-deployment.txt"
+          otool -l "$APP/Piko" | grep -A3 "__entitlements"
+          codesign --verify --deep --strict "$APP"
+
+      - name: Launch simulator host
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 释放前序构建与单测可能残留的 JVM/Kotlin 进程和已启动模拟器，避免 7GB runner 双开模拟器引发内存抖动。
+          ./gradlew --stop || true
+          pkill -f KotlinCompileDaemon || true
+          xcrun simctl shutdown all || true
+          {
+            echo "=== pre-boot memory ==="
+            vm_stat || true
+            sysctl vm.swapusage || true
+          } > "$RUNNER_TEMP/piko-sim-env.log"
+          python3 - <<'PY'
+          import json, os, subprocess
+          runtimes = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'runtimes', '--json']))['runtimes']
+          devices = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '--json']))['devices']
+          choices = []
+          for runtime in runtimes:
+              if not runtime.get('isAvailable') or not runtime['identifier'].startswith('com.apple.CoreSimulator.SimRuntime.iOS-'):
+                  continue
+              for device in devices.get(runtime['identifier'], []):
+                  if device.get('isAvailable') and device['name'].startswith('iPhone'):
+                      choices.append((tuple(int(x) for x in runtime['version'].split('.') if x.isdigit()), runtime, device))
+          assert choices, 'No available iPhone simulator'
+          modern = [c for c in choices if c[0][0] >= 26]
+          _, runtime, device = min(modern, key=lambda item: (item[0], 'Pro' not in item[2]['name']))
+          print('Selected simulator runtime:', runtime['version'], 'device:', device['name'], device['udid'])
+          with open(os.environ['GITHUB_ENV'], 'a') as output:
+              output.write(f"PIKO_SIMULATOR_ID={device['udid']}\n")
+          subprocess.run(['xcrun', 'simctl', 'boot', device['udid']], check=True)
+          PY
+
+      - name: Verify simulator launch
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcrun simctl bootstatus "$PIKO_SIMULATOR_ID" -b
+          {
+            echo "=== post-boot memory ==="
+            vm_stat || true
+            sysctl vm.swapusage || true
+          } >> "$RUNNER_TEMP/piko-sim-env.log"
+          xcrun simctl install "$PIKO_SIMULATOR_ID" "$RUNNER_TEMP/piko-ios/Build/Products/Debug-iphonesimulator/Piko.app"
+          device="$PIKO_SIMULATOR_ID"
+          bundle=dev.piko.pikpak.ios
+          dir="$(xcrun simctl get_app_container "$device" "$bundle" data)/Documents"
+          out="$RUNNER_TEMP/frames"
+          mkdir -p "$dir" "$out"
+          cp testdata/media/control-mpeg4-aac.mp4 "$dir/play.mp4"
+          xcrun simctl ui "$device" appearance light
+          xcrun simctl io "$device" recordVideo --codec=h264 "$out/drag.mp4" > "$RUNNER_TEMP/record.log" 2>&1 &
+          recorder=$!
+          sleep 2
+          set +e
+          xcodebuild -project iosApp/Piko.xcodeproj -scheme Piko -configuration Debug \
+            -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/piko-ios" \
+            -parallel-testing-enabled NO -only-testing:PikoUITests/NativeTabDragTests/testDrag \
+            test-without-building 2>&1 | tee "$RUNNER_TEMP/drag.log"
+          status=$?
+          kill -INT "$recorder"
+          wait "$recorder"
+          cat "$RUNNER_TEMP/record.log"
+          set -e
+          function capture {
+            xcrun simctl launch --terminate-running-process "$device" "$bundle" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN "$@"
+            sleep 7
+          }
+          capture -PikoTabBackdrop 0
+          xcrun simctl io "$device" screenshot "$out/default.png"
+          capture -PikoTabBackdrop 1
+          xcrun simctl io "$device" screenshot "$out/clear.png"
+          capture -PikoTabBackdrop 2
+          xcrun simctl io "$device" screenshot "$out/regular.png"
+          capture -PikoNativeTabsOff YES
+          xcrun simctl io "$device" screenshot "$out/material.png"
+          xcrun simctl ui "$device" appearance dark
+          capture -PikoNativeTabsOff NO
+          xcrun simctl io "$device" screenshot "$out/dark.png"
+          test -s "$out/drag.mp4"
+          exit "$status"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: tab-drag
+          path: ${{ runner.temp }}/frames/
+          retention-days: 7
