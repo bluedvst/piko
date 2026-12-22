@@ -162,7 +162,10 @@ private fun IosRoot(
     LaunchedEffect(interfaceStyle) {
         IosHostBridge.setUserInterfaceStyle(interfaceStyle)
     }
-    CompositionLocalProvider(LocalNativeHomeNavigation provides IosHomeBridge.renderer) {
+    CompositionLocalProvider(
+        LocalNativeHomeNavigation provides IosHomeBridge.activeRenderer,
+        dev.piko.ui.screens.settings.LocalGlassPreferences provides IosHomeBridge.preferences,
+    ) {
         PikoApp(
             services = services,
             platform = platform,

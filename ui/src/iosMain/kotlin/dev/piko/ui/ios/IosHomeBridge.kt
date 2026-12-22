@@ -10,25 +10,45 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.UIKitInteropInteractionMode
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
-import androidx.compose.ui.viewinterop.UIKitView
+import androidx.compose.ui.viewinterop.UIKitViewController
 import dev.piko.ui.NativeHomeNavigation
 import dev.piko.ui.navigation.MainTab
-import platform.UIKit.UIView
+import platform.UIKit.UIViewController
+import platform.Foundation.NSUserDefaults
+import dev.piko.ui.screens.settings.GlassPreferences
 
 interface IosHomeActions {
     fun activate(index: Int)
 }
 
 interface IosHomeFactory {
-    fun createBar(actions: IosHomeActions): UIView
-    fun renderBar(view: UIView, selected: Int, files: String, transfers: String, profile: String, badge: String)
+    fun createBar(actions: IosHomeActions): UIViewController
+    fun renderBar(view: UIViewController, selected: Int, files: String, transfers: String, profile: String, badge: String, backdrop: Int)
 }
 
 object IosHomeBridge {
+    private const val offKey = "PikoNativeTabsOff"
+    private const val styleKey = "PikoTabBackdrop"
+    private val defaults get() = NSUserDefaults.standardUserDefaults
+    private var supported by mutableStateOf(false)
+    private var enabled by mutableStateOf(!defaults.boolForKey(offKey))
+    internal var style by mutableStateOf(defaults.integerForKey(styleKey).toInt().coerceIn(0, 2))
+        private set
+
+    internal val preferences: GlassPreferences?
+        get() = if (!supported) null else GlassPreferences(
+            enabled, renderer != null, style,
+            onEnabled = { enabled = it; defaults.setBool(!it, forKey = offKey) },
+            onStyle = { style = it.coerceIn(0, 2); defaults.setInteger(style.toLong(), forKey = styleKey) },
+        )
+
+    internal val activeRenderer get() = renderer.takeIf { enabled }
+
     internal var renderer by mutableStateOf<NativeHomeNavigation?>(null)
         private set
 
     fun registerFactory(factory: IosHomeFactory?) {
+        supported = true
         renderer = factory?.let(::IosHomeRenderer)
     }
 }
@@ -40,7 +60,8 @@ private class IosHomeRenderer(private val host: IosHomeFactory) : NativeHomeNavi
     override fun Bar(modifier: Modifier, selected: MainTab, badge: String, onClick: (MainTab) -> Unit) {
         val latest = rememberUpdatedState(onClick)
         val labels = tabs.map { it.title }
-        UIKitView(
+        val backdrop = IosHomeBridge.style
+        UIKitViewController(
             modifier = modifier,
             factory = {
                 host.createBar(object : IosHomeActions {
@@ -50,7 +71,7 @@ private class IosHomeRenderer(private val host: IosHomeFactory) : NativeHomeNavi
                 })
             },
             update = { view ->
-                host.renderBar(view, tabs.indexOf(selected), labels[0], labels[1], labels[2], badge)
+                host.renderBar(view, tabs.indexOf(selected), labels[0], labels[1], labels[2], badge, backdrop)
             },
             properties = UIKitInteropProperties(
                 placedAsOverlay = true,

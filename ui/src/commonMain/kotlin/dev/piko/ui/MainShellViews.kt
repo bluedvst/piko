@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import dev.piko.ui.screens.drive.LocalDriveNavigationHeight
@@ -322,8 +322,9 @@ internal fun MainHomeContent(
         val showBar = useNative && showNativeHomeBar(
             onHome, selectingFiles, feedFullScreen, WindowInsets.ime.getBottom(LocalDensity.current),
         )
-        val barHeight = 64.dp
-        val clearance = barHeight + 12.dp
+        val clearance = 76.dp
+        val density = LocalDensity.current
+        val barHeight = clearance + with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
         val underlap = currentTab == MainTab.FILES && activeContext is WorkspaceContext.File && !feedShown
         val navigationSuiteType = when {
             useNative || sidebarMode || selectingFiles -> NavigationSuiteType.None
@@ -366,8 +367,6 @@ internal fun MainHomeContent(
         if (showBar && renderer != null) {
             renderer.Bar(
                 modifier = Modifier.align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
                     .fillMaxWidth()
                     .height(barHeight),
                 selected = currentTab,

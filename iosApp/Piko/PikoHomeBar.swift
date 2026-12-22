@@ -28,102 +28,86 @@ final class PikoHomeFactory: NSObject, IosHomeFactory {
         IosHomeBridge.shared.registerFactory(factory: available ? self : nil)
     }
 
-    func createBar(actions: IosHomeActions) -> UIView {
-        PikoHomeBar(actions: actions)
+    func createBar(actions: IosHomeActions) -> UIViewController {
+        HomeTabs(actions: actions)
     }
 
-    func renderBar(view: UIView, selected: Int32, files: String, transfers: String,
-                   profile: String, badge: String) {
-        (view as? PikoHomeBar)?.render(selected: Int(selected), titles: [files, transfers, profile], badge: badge)
+    func renderBar(view: UIViewController, selected: Int32, files: String, transfers: String,
+                   profile: String, badge: String, backdrop: Int32) {
+        (view as? HomeTabs)?.applySelection(Int(selected), titles: [files, transfers, profile],
+                                            badge: badge, backdrop: Int(backdrop))
     }
 }
 
+/// Only UIKit owns the selection lens, pan recognizer and tab item layout.
+/// The transparent child surfaces allow the single Compose scene to remain
+/// visible below the bar, without duplicating Compose or its navigation stack.
 @available(iOS 26.0, *)
-private final class PikoHomeBar: UIView {
-    private let stack = UIStackView()
-    private let count = UILabel()
-    private let icons = ["folder", "arrow.up.arrow.down.circle", "person"]
+private final class HomeTabs: UITabBarController, UITabBarControllerDelegate {
     private let actions: IosHomeActions
+    private var backdropStyle = 0
+    private var backdropView: UIVisualEffectView?
 
     init(actions: IosHomeActions) {
         self.actions = actions
-        super.init(frame: .zero)
-        let effect = UIGlassEffect(style: .regular)
-        effect.isInteractive = true
-        let glass = UIVisualEffectView(effect: effect)
-        glass.cornerConfiguration = .capsule()
-        glass.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(glass)
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        stack.distribution = .fillEqually
-        stack.accessibilityTraits = .tabBar
-        glass.contentView.addSubview(stack)
-        for index in icons.indices {
-            let button = UIButton(type: .system)
-            button.tag = index
-            button.accessibilityIdentifier = "piko.home.\(index)"
-            button.addTarget(self, action: #selector(activate(_:)), for: .primaryActionTriggered)
-            stack.addArrangedSubview(button)
+        super.init(nibName: nil, bundle: nil)
+        mode = .tabBar
+        let symbols = ["folder", "arrow.up.arrow.down.circle", "person"]
+        let pages = symbols.enumerated().map { index, symbol -> UIViewController in
+            let page = UIViewController()
+            page.view.backgroundColor = .clear
+            page.view.isOpaque = false
+            page.tabBarItem = UITabBarItem(title: nil, image: UIImage(systemName: symbol),
+                                          selectedImage: UIImage(systemName: symbol + ".fill"))
+            page.tabBarItem.tag = index
+            page.tabBarItem.accessibilityIdentifier = "piko.home.\(index)"
+            return page
         }
-
-        count.backgroundColor = .systemRed
-        count.textColor = .white
-        count.textAlignment = .center
-        count.font = .monospacedDigitSystemFont(ofSize: 11, weight: .bold)
-        count.layer.cornerRadius = 9
-        count.clipsToBounds = true
-        count.isHidden = true
-        count.isAccessibilityElement = false
-        count.isUserInteractionEnabled = false
-        count.translatesAutoresizingMaskIntoConstraints = false
-        let task = stack.arrangedSubviews[1]
-        glass.contentView.addSubview(count)
-        NSLayoutConstraint.activate([
-            glass.leadingAnchor.constraint(equalTo: leadingAnchor),
-            glass.trailingAnchor.constraint(equalTo: trailingAnchor),
-            glass.topAnchor.constraint(equalTo: topAnchor),
-            glass.bottomAnchor.constraint(equalTo: bottomAnchor),
-            stack.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor, constant: 5),
-            stack.trailingAnchor.constraint(equalTo: glass.contentView.trailingAnchor, constant: -5),
-            stack.topAnchor.constraint(equalTo: glass.contentView.topAnchor, constant: 5),
-            stack.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor, constant: -5),
-            count.leadingAnchor.constraint(equalTo: task.centerXAnchor, constant: 10),
-            count.topAnchor.constraint(equalTo: task.topAnchor),
-            count.heightAnchor.constraint(equalToConstant: 18),
-            count.widthAnchor.constraint(greaterThanOrEqualToConstant: 20)
-        ])
+        setViewControllers(pages, animated: false)
+        delegate = self
+        view.backgroundColor = .clear
+        view.isOpaque = false
     }
 
     required init?(coder: NSCoder) { fatalError("Programmatic view") }
 
-    @objc private func activate(_ sender: UIButton) {
-        actions.activate(index: Int32(sender.tag))
+    func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
+        // Also forward reselection so Piko can scroll the current page to the top.
+        actions.activate(index: Int32(viewController.tabBarItem.tag))
     }
 
-    func render(selected: Int, titles: [String], badge: String) {
-        count.text = " \(badge) "
-        count.isHidden = badge.isEmpty
-        for (i, view) in stack.arrangedSubviews.enumerated() {
-            guard let button = view as? UIButton else { continue }
-            let active = selected == i
-            var style = UIButton.Configuration.plain()
-            style.title = titles[i]
-            style.image = UIImage(systemName: icons[i] + (active ? ".fill" : ""))
-            style.imagePlacement = .top
-            style.imagePadding = 2
-            style.contentInsets = .zero
-            style.cornerStyle = .capsule
-            style.baseForegroundColor = active ? .systemBlue : .label
-            style.background.backgroundColor = active ? .tertiarySystemFill : .clear
-            style.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { original in
-                var attrs = original
-                attrs.font = UIFont.preferredFont(forTextStyle: .caption2)
-                return attrs
-            }
-            button.configuration = style
-            button.accessibilityLabel = titles[i]
-            button.accessibilityValue = i == 1 && !badge.isEmpty ? badge : nil
-            button.accessibilityTraits = active ? [.button, .selected] : .button
+    func applySelection(_ index: Int, titles: [String], badge: String, backdrop: Int) {
+        guard let pages = viewControllers, pages.indices.contains(index) else { return }
+        for (page, title) in zip(pages, titles) where page.tabBarItem.title != title {
+            page.tabBarItem.title = title
+            page.tabBarItem.accessibilityLabel = title
         }
+        let value = badge.isEmpty ? nil : badge
+        if pages[1].tabBarItem.badgeValue != value { pages[1].tabBarItem.badgeValue = value }
+        if selectedIndex != index { selectedIndex = index }
+        guard backdropStyle != backdrop else { return }
+        backdropStyle = backdrop
+        backdropView?.removeFromSuperview()
+        backdropView = nil
+        // The public UITabBar API does not expose the lens material. Keep the
+        // system bar untouched and adjust only the background below it.
+        if backdrop != 0 {
+            let glass = UIVisualEffectView(effect: UIGlassEffect(style: backdrop == 1 ? .clear : .regular))
+            glass.isUserInteractionEnabled = false
+            glass.accessibilityElementsHidden = true
+            glass.cornerConfiguration = .capsule()
+            view.insertSubview(glass, at: 0)
+            backdropView = glass
+            view.setNeedsLayout()
+        }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard let backdropView else { return }
+        let frame = tabBar.convert(tabBar.bounds, to: view)
+        let height = min(60, frame.height)
+        backdropView.frame = CGRect(x: frame.minX + 24, y: frame.minY + 3,
+                                    width: max(0, frame.width - 48), height: height)
     }
 }

@@ -81,6 +81,7 @@ internal fun hasAppearanceSectionMatches(searchQuery: String): Boolean {
     val systemLanguageLabel = systemLanguageOptionLabel()
     fun match(vararg terms: String): Boolean = matchesSettingsQuery(searchQuery, *terms)
 
+    val matchGlass = LocalGlassPreferences.current != null && matchesGlass(searchQuery)
     val matchLang = match("语言", "Language", "言語", "언어", "語言", systemLanguageLabel, appLanguage.nativeLabel)
     val matchEink = match("水墨屏模式", "水墨屏", "水墨螢幕", "E-Ink mode", "e-ink", "eink", "电子墨水", "墨水屏", "monochrome", "黑白", "E-Inkモード", "E-Ink 모드")
     val matchThemeMode = match("深色模式", "Theme mode", "dark", "light", "system", "テーマモード", "테마 모드")
@@ -97,7 +98,7 @@ internal fun hasAppearanceSectionMatches(searchQuery: String): Boolean {
     val matchMotion = match("动画程度", "减少动画", "减弱", "标准", "灵动", "Motion", "Reduce motion", "Reduced", "Standard", "Expressive", "animation", "アニメーション", "애니메이션", "減少動畫", "動畫程度")
     val matchPredictiveBack = platform.supportsPredictiveBack &&
         match("预测性返回手势", "预测性返回", "Predictive back", "侧滑返回", "エッジスワイプ", "예측형 뒤로", "預測性返回手勢")
-    return matchLang || matchEink || matchThemeMode || matchPureBlack || matchThemeColor ||
+    return matchGlass || matchLang || matchEink || matchThemeMode || matchPureBlack || matchThemeColor ||
         matchStartup || matchTray || matchCompactBar || matchMotion || matchPredictiveBack
 }
 
@@ -177,7 +178,9 @@ internal fun AppearanceSettingsSection(
     val matchPredictiveBack = platform.supportsPredictiveBack &&
         match("预测性返回手势", "预测性返回", "Predictive back", "侧滑返回", "エッジスワイプ", "예측형 뒤로", "預測性返回手勢")
 
-    if (matchLang || matchEink || matchThemeMode || matchPureBlack || matchThemeColor ||
+    val glass = LocalGlassPreferences.current
+    val matchGlass = glass != null && matchesGlass(searchQuery)
+    if (matchGlass || matchLang || matchEink || matchThemeMode || matchPureBlack || matchThemeColor ||
         matchStartup || matchTray || matchCompactBar || matchMotion || matchPredictiveBack
     ) {
         SettingsSectionBlock(
@@ -193,6 +196,41 @@ internal fun AppearanceSettingsSection(
                         supporting = if (appLanguage == AppLanguage.SYSTEM) systemLanguageLabel else appLanguage.nativeLabel,
                         onClick = { showLanguage = true },
                     )
+                }
+                if (matchGlass && glass != null) {
+                    SettingsSwitchRow(
+                        icon = Icons.Outlined.Contrast,
+                        title = tr("液态玻璃界面", "Liquid Glass", "リキッドグラス", "리퀴드 글래스", "液態玻璃介面"),
+                        supporting = if (appearance.isEInk || !glass.available)
+                            tr("当前辅助功能或水墨屏模式下使用标准界面", "Using standard controls for accessibility or E-Ink", "アクセシビリティ設定または電子ペーパーのため標準表示を使用", "손쉬운 사용 또는 전자 잉크 설정으로 기본 화면 사용", "目前輔助使用或電子紙模式下使用標準介面")
+                        else tr("在紧凑竖屏使用 iOS 原生标签栏", "Native iOS tabs in compact portrait", "縦向きのコンパクト画面で標準タブを使用", "작은 세로 화면에서 iOS 탭 사용", "在緊湊直向畫面使用 iOS 原生標籤列"),
+                        checked = glass.enabled,
+                        onCheckedChange = glass.onEnabled,
+                    )
+                    if (glass.enabled) {
+                        var showGlass by remember { mutableStateOf(false) }
+                        val title = tr("底栏背景", "Tab backdrop", "タブの背景", "탭 배경", "底欄背景")
+                        val options = listOf(
+                            tr("系统默认", "System default", "システム標準", "시스템 기본값", "系統預設"),
+                            tr("清透玻璃", "Clear glass", "クリアガラス", "투명 유리", "清透玻璃"),
+                            tr("模糊玻璃", "Regular glass", "標準ガラス", "반투명 유리", "模糊玻璃"),
+                        )
+                        SettingsNavigationRow(
+                            icon = Icons.Outlined.Tune, title = title,
+                            supporting = options[glass.style],
+                            onClick = { showGlass = true },
+                        )
+                        if (showGlass) {
+                            SettingsChoiceDialog(icon = Icons.Outlined.Tune, title = title, onDismiss = { showGlass = false }) {
+                                options.forEachIndexed { index, label ->
+                                    SettingsChoiceOption(title = label, selected = index == glass.style, onClick = {
+                                        glass.onStyle(index)
+                                        showGlass = false
+                                    })
+                                }
+                            }
+                        }
+                    }
                 }
                 if (matchEink) {
                     SettingsSwitchRow(
@@ -637,3 +675,19 @@ private fun ColorSwatch(
         }
     }
 }
+
+/** Only the iOS 26 host supplies these device-local preferences. */
+class GlassPreferences(
+    val enabled: Boolean,
+    val available: Boolean,
+    val style: Int,
+    val onEnabled: (Boolean) -> Unit,
+    val onStyle: (Int) -> Unit,
+)
+
+val LocalGlassPreferences = androidx.compose.runtime.compositionLocalOf<GlassPreferences?> { null }
+
+private fun matchesGlass(query: String) = matchesSettingsQuery(
+    query, "液态玻璃界面", "底栏背景", "清透玻璃", "模糊玻璃", "Liquid Glass", "Tab backdrop",
+    "Clear glass", "Regular glass", "リキッドグラス", "タブの背景", "리퀴드 글래스", "탭 배경", "液態玻璃介面", "底欄背景",
+)

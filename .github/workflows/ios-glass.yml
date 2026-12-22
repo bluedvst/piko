@@ -1,7 +1,7 @@
 name: iOS glass validation
 on:
   push:
-    branches: [feature/ios-liquid-glass]
+    branches: [feature/ios-native-tabs]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,12 +13,8 @@ jobs:
     uses: ./.github/workflows/ios-ipa.yml
     with:
       version: '1.8.0'
-      artifact-name: Piko-1.8.0-LiquidGlass-unsigned.ipa
-      version-code: '1008000'
-  simulator:
-    uses: ./.github/workflows/ios-native.yml
-    with:
-      sdk-main: false
+      artifact-name: Piko-1.8.0-NativeTabs-unsigned.ipa
+      version-code: '1008001'
   shared-ui:
     timeout-minutes: 60
     runs-on: ubuntu-latest
