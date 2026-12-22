@@ -1,0 +1,32 @@
+name: Inspect file browser frames
+on:
+  push:
+    branches: [test/ios-drive-frames]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: tab-drag
+          github-token: ${{ github.token }}
+          run-id: 51130431889
+          path: frames
+      - working-directory: frames
+        run: |
+          python3 -m pip install Pillow
+          python3 - <<'PY'
+          from PIL import Image
+          import base64,io,pathlib
+          for p in pathlib.Path('.').glob('*.png'):
+              im=Image.open(p).convert('RGB')
+              im.thumbnail((390,860))
+              buf=io.BytesIO()
+              im.save(buf,'JPEG',quality=90)
+              data=base64.b64encode(buf.getvalue()).decode()
+              for i in range(0,len(data),4000): print('jpeg',p.stem,data[i:i+4000])
+          PY
+          grep -E 'File button|Native bar|passed|Selected simulator' drag.log | tail -15
