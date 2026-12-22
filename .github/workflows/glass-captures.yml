@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   simulator-tests:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 90
     env:
       GRADLE_OPTS: '-Dorg.gradle.daemon=false'
