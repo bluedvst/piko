@@ -13,12 +13,14 @@ jobs:
     uses: ./.github/workflows/ios-ipa.yml
     with:
       version: '1.8.0'
+      artifact-name: Piko-1.8.0-LiquidGlass-unsigned.ipa
       version-code: '1008000'
   simulator:
     uses: ./.github/workflows/ios-native.yml
     with:
       sdk-main: false
   shared-ui:
+    timeout-minutes: 60
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
