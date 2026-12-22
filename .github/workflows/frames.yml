@@ -29,14 +29,16 @@ jobs:
               data=base64.b64encode(buf.getvalue()).decode()
               for i in range(0,len(data),4000): print("jpeg",name,data[i:i+4000])
           for t in [115,127,143]:
-              subprocess.run([ff,'-loglevel','error','-ss',str(t),'-i','drag.mp4','-t','6','-vf','fps=8,crop=iw:310:0:ih-310,scale=250:-2',f'b{t}%04d.jpg'],check=True)
+              subprocess.run([ff,'-loglevel','error','-i','drag.mp4','-vf',f'fps=8,trim=start={t}:duration=6,crop=iw:310:0:ih-310,scale=250:-2',f'b{t}%04d.jpg'],check=True)
               im=Image.new("RGB",(1000,1020))
               for i,p in enumerate(sorted(pathlib.Path(".").glob(f'b{t}*.jpg'))):
                   x,y=i%4*250,i//4*85
                   im.paste(Image.open(p),(x,y))
                   ImageDraw.Draw(im).text((x,y+67),str(t+i/8),fill="white")
               dump(str(t),im)
-          subprocess.run([ff,'-loglevel','error','-ss','114','-i','drag.mp4','-t','47','-an','-c:v','libx264','-preset','veryfast','-crf','17','-pix_fmt','yuv420p','-fps_mode','vfr','-movflags','+faststart','Piko-NativeTabs-Drag.mp4'],check=True)
+          subprocess.run([ff,'-loglevel','error','-i','drag.mp4','-vf','fps=30,trim=start=114:duration=47,setpts=PTS-STARTPTS','-t','47','-an','-c:v','libx264','-preset','veryfast','-crf','17','-pix_fmt','yuv420p','-fps_mode','vfr','-movflags','+faststart','Piko-NativeTabs-Drag.mp4'],check=True)
+          subprocess.run([ff,'-loglevel','error','-i','Piko-NativeTabs-Drag.mp4','-vf','fps=1/2,scale=85:-2,tile=8x3','-frames:v','1','clip.jpg'],check=True)
+          dump('clip',Image.open('clip.jpg'))
           PY
       - uses: actions/upload-artifact@v7
         with:
