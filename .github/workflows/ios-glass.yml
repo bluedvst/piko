@@ -25,7 +25,7 @@ jobs:
   ipa:
     # PikoKit Release 全量静态链接存活老年代峰值约 6.5 GiB：使用 14 GiB 内存的 macos-15-intel，
     # 配合 JDK 21 默认 G1GC 为进程内 Gradle/K2Native 分配 11 GiB 堆。
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 210
     env:
       VERSION: '1.8.0'
