@@ -7,7 +7,7 @@ permissions:
   actions: read
 jobs:
   ipa:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 30
     env:
       VERSION: '1.8.0'
