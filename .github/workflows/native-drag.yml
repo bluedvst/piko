@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   simulator-tests:
-    runs-on: xcode-27
+    runs-on: macos-15
     timeout-minutes: 90
     env:
       GRADLE_OPTS: '-Dorg.gradle.daemon=false'
@@ -144,6 +144,15 @@ jobs:
           otool -l "$APP/Piko" | grep -A3 "__entitlements"
           codesign --verify --deep --strict "$APP"
 
+      - name: Save offline simulator test binaries for retry
+        run: |
+          cd "$RUNNER_TEMP/piko-ios/Build"
+          tar -czf "$RUNNER_TEMP/offline-sim.tar.gz" Products/Debug-iphonesimulator/*.app Products/*.xctestrun
+      - uses: actions/upload-artifact@v6
+        with:
+          name: offline-sim
+          path: ${{ runner.temp }}/offline-sim.tar.gz
+          retention-days: 1
       - name: Launch simulator host
         shell: bash
         run: |
