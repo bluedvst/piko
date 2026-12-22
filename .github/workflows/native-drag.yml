@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   simulator-tests:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
     env:
       GRADLE_OPTS: '-Dorg.gradle.daemon=false'
@@ -179,7 +179,7 @@ jobs:
                       choices.append((tuple(int(x) for x in runtime['version'].split('.') if x.isdigit()), runtime, device))
           assert choices, 'No available iPhone simulator'
           modern = [c for c in choices if c[0][0] >= 26]
-          _, runtime, device = min(modern, key=lambda item: (item[0], 'Pro' not in item[2]['name']))
+          _, runtime, device = max(modern, key=lambda item: (item[0][0] == 26, item[0], 'Pro' in item[2]['name']))
           print('Selected simulator runtime:', runtime['version'], 'device:', device['name'], device['udid'])
           with open(os.environ['GITHUB_ENV'], 'a') as output:
               output.write(f"PIKO_SIMULATOR_ID={device['udid']}\n")
@@ -191,12 +191,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          xcrun simctl bootstatus "$PIKO_SIMULATOR_ID" -b
+          python3 -u - <<'PY'
+          import subprocess,os
+          device=os.environ["PIKO_SIMULATOR_ID"]
+          try:
+              subprocess.run(["xcrun","simctl","bootstatus",device,"-b"],timeout=380,check=True)
+          except (subprocess.TimeoutExpired,subprocess.CalledProcessError):
+              subprocess.run(["xcrun","simctl","shutdown",device],timeout=40)
+              subprocess.run(["xcrun","simctl","bootstatus",device,"-b"],timeout=200,check=True)
+          PY
           {
             echo "=== post-boot memory ==="
             vm_stat || true
             sysctl vm.swapusage || true
           } >> "$RUNNER_TEMP/piko-sim-env.log"
+          echo 'Simulator boot complete'
           xcrun simctl install "$PIKO_SIMULATOR_ID" "$RUNNER_TEMP/piko-ios/Build/Products/Debug-iphonesimulator/Piko.app"
           device="$PIKO_SIMULATOR_ID"
           bundle=dev.piko.pikpak.ios
