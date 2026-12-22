@@ -2,7 +2,6 @@ name: iOS glass validation
 on:
   push:
     branches: [feature/ios-liquid-glass]
-    paths: ['ui/**', 'ui-core/**', 'ui-drive/**', 'iosApp/**', '.github/workflows/ios-glass.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,3 +18,14 @@ jobs:
     uses: ./.github/workflows/ios-native.yml
     with:
       sdk-main: false
+  shared-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v5
+      - run: chmod +x gradlew
+      - run: ./gradlew :app:compileDebugKotlin :desktopApp:compileKotlinDesktop :ui:desktopTest :ui-drive:desktopTest --stacktrace
