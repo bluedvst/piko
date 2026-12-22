@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   simulator-tests:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
     env:
       GRADLE_OPTS: '-Dorg.gradle.daemon=false'
@@ -84,6 +84,7 @@ jobs:
 
       - name: Inject offline data and UI probes in this disposable simulator checkout only
         run: |
+          xcodebuild -version
           chmod +x gradlew
           cp tools/glass/Preview.kt ui/src/iosMain/kotlin/dev/piko/ui/ios/
           cp tools/glass/GlassProbe.swift iosApp/Piko/
