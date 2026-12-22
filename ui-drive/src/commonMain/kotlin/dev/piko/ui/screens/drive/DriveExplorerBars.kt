@@ -516,25 +516,27 @@ internal fun ViewSwitcher(
     Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         val viewIndex = buttonIndex++
         Box {
-            TooltipBox(
-                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
-                tooltip = { PlainTooltip { Text(if (galleryShown) tr("瀑布流尺寸：${tileSize.label}", "Gallery size: ${tileSize.label}", "ギャラリーのサイズ：${tileSize.label}", "갤러리 크기: ${tileSize.label}", "瀑布流尺寸：${tileSize.label}") else tr("视图：${viewMode.label}", "View: ${viewMode.label}", "表示：${viewMode.label}", "보기: ${viewMode.label}", "檢視：${viewMode.label}")) } },
-                state = rememberTooltipState(),
-            ) {
-                OutlinedToggleButton(
-                    checked = menuOpen,
-                    onCheckedChange = { menuOpen = it },
-                    shapes = connectedToggleShapes(viewIndex, count),
-                    colors = toggleColors,
-                    contentPadding = PaddingValues(start = 10.dp, end = 6.dp, top = 0.dp, bottom = 0.dp),
-                    modifier = Modifier.height(CommandBarControlHeight),
+            dev.piko.ui.components.FileActionButton(if (viewMode == DriveViewMode.LIST) "list.bullet" else "square.grid.2x2", viewMode.label, { menuOpen = true }, width = 52) {
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+                    tooltip = { PlainTooltip { Text(if (galleryShown) tr("瀑布流尺寸：${tileSize.label}", "Gallery size: ${tileSize.label}", "ギャラリーのサイズ：${tileSize.label}", "갤러리 크기: ${tileSize.label}", "瀑布流尺寸：${tileSize.label}") else tr("视图：${viewMode.label}", "View: ${viewMode.label}", "表示：${viewMode.label}", "보기: ${viewMode.label}", "檢視：${viewMode.label}")) } },
+                    state = rememberTooltipState(),
                 ) {
-                    Icon(
-                        if (galleryShown) Icons.Filled.PhotoLibrary else viewMode.icon(selected = true),
-                        contentDescription = if (galleryShown) tr("瀑布流尺寸：${tileSize.label}", "Gallery size: ${tileSize.label}", "ギャラリーのサイズ：${tileSize.label}", "갤러리 크기: ${tileSize.label}", "瀑布流尺寸：${tileSize.label}") else tr("视图：${viewMode.label}", "View: ${viewMode.label}", "表示：${viewMode.label}", "보기: ${viewMode.label}", "檢視：${viewMode.label}"),
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
+                    OutlinedToggleButton(
+                        checked = menuOpen,
+                        onCheckedChange = { menuOpen = it },
+                        shapes = connectedToggleShapes(viewIndex, count),
+                        colors = toggleColors,
+                        contentPadding = PaddingValues(start = 10.dp, end = 6.dp, top = 0.dp, bottom = 0.dp),
+                        modifier = Modifier.height(CommandBarControlHeight),
+                    ) {
+                        Icon(
+                            if (galleryShown) Icons.Filled.PhotoLibrary else viewMode.icon(selected = true),
+                            contentDescription = if (galleryShown) tr("瀑布流尺寸：${tileSize.label}", "Gallery size: ${tileSize.label}", "ギャラリーのサイズ：${tileSize.label}", "갤러리 크기: ${tileSize.label}", "瀑布流尺寸：${tileSize.label}") else tr("视图：${viewMode.label}", "View: ${viewMode.label}", "表示：${viewMode.label}", "보기: ${viewMode.label}", "檢視：${viewMode.label}"),
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Icon(Icons.Outlined.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
                 }
             }
             PikoDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {

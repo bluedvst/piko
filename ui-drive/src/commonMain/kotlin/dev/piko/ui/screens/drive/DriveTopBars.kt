@@ -156,8 +156,10 @@ internal fun DriveSearchTopBar(
         // 窄窗口的桌面端：点到列表即让出焦点，方向键回到列表上；搜索栏与搜索词留着
         modifier = Modifier.releasesFocusOnOutsidePress().then(caption.modifier),
         navigationIcon = {
-            IconButton(onClick = onClose, modifier = Modifier.captionExclusion(enabled = caption.atTop)) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("关闭搜索", "Close search", "検索を閉じる", "검색 닫기", "關閉搜尋"))
+            dev.piko.ui.components.FileActionButton("chevron.backward", tr("关闭搜索", "Close search", "検索を閉じる", "검색 닫기", "關閉搜尋"), onClose) {
+                IconButton(onClick = onClose, modifier = Modifier.captionExclusion(enabled = caption.atTop)) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("关闭搜索", "Close search", "検索を閉じる", "검색 닫기", "關閉搜尋"))
+                }
             }
         },
         title = {
@@ -378,35 +380,36 @@ internal fun ExploreToggleGroup(
             var sizeMenuOpen by remember { mutableStateOf(false) }
             val currentIndex = index++
             Box {
-                OutlinedToggleButton(
-                    checked = galleryShown,
-                    onCheckedChange = {
+                val galleryLabel = stringResource(Res.string.text_masonry)
+                val toggleGallery: () -> Unit = {
+                    if (galleryShown && tileSize != null && onTileSizeChange != null) sizeMenuOpen = true
+                    else onGalleryShownChange(!galleryShown)
+                }
+                dev.piko.ui.components.FileActionButton("photo.stack", galleryLabel, toggleGallery, title = galleryLabel, width = 92, emphasized = galleryShown) {
+                    OutlinedToggleButton(
+                        checked = galleryShown,
+                        onCheckedChange = { toggleGallery() },
+                        shapes = connectedToggleShapes(currentIndex, count),
+                        colors = toggleColors,
+                        contentPadding = PaddingValues(
+                            start = 10.dp,
+                            end = if (galleryShown && tileSize != null && onTileSizeChange != null) 6.dp else if (count == 1) 14.dp else 10.dp,
+                            top = 0.dp,
+                            bottom = 0.dp,
+                        ),
+                        modifier = Modifier.height(36.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (galleryShown) Icons.Filled.PhotoLibrary else Icons.Outlined.PhotoLibrary,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(Res.string.text_masonry), maxLines = 1)
                         if (galleryShown && tileSize != null && onTileSizeChange != null) {
-                            sizeMenuOpen = true
-                        } else {
-                            onGalleryShownChange(!galleryShown)
+                            Spacer(Modifier.width(2.dp))
+                            Icon(Icons.Outlined.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
                         }
-                    },
-                    shapes = connectedToggleShapes(currentIndex, count),
-                    colors = toggleColors,
-                    contentPadding = PaddingValues(
-                        start = 10.dp,
-                        end = if (galleryShown && tileSize != null && onTileSizeChange != null) 6.dp else if (count == 1) 14.dp else 10.dp,
-                        top = 0.dp,
-                        bottom = 0.dp,
-                    ),
-                    modifier = Modifier.height(36.dp),
-                ) {
-                    Icon(
-                        imageVector = if (galleryShown) Icons.Filled.PhotoLibrary else Icons.Outlined.PhotoLibrary,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(Res.string.text_masonry), maxLines = 1)
-                    if (galleryShown && tileSize != null && onTileSizeChange != null) {
-                        Spacer(Modifier.width(2.dp))
-                        Icon(Icons.Outlined.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                 }
                 if (tileSize != null && onTileSizeChange != null) {
@@ -469,21 +472,24 @@ internal fun ExploreToggleGroup(
         }
         if (onFeedShownChange != null) {
             val currentIndex = index
-            OutlinedToggleButton(
-                checked = feedShown,
-                onCheckedChange = onFeedShownChange,
-                shapes = connectedToggleShapes(currentIndex, count),
-                colors = toggleColors,
-                contentPadding = PaddingValues(start = 10.dp, end = 14.dp, top = 0.dp, bottom = 0.dp),
-                modifier = Modifier.height(36.dp),
-            ) {
-                Icon(
-                    imageVector = if (feedShown) Icons.Filled.SwipeVertical else Icons.Outlined.SwipeVertical,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(Res.string.text_feed), maxLines = 1)
+            val feedLabel = stringResource(Res.string.text_feed)
+            dev.piko.ui.components.FileActionButton("play.rectangle", feedLabel, { onFeedShownChange(!feedShown) }, title = feedLabel, width = 92, emphasized = feedShown) {
+                OutlinedToggleButton(
+                    checked = feedShown,
+                    onCheckedChange = onFeedShownChange,
+                    shapes = connectedToggleShapes(currentIndex, count),
+                    colors = toggleColors,
+                    contentPadding = PaddingValues(start = 10.dp, end = 14.dp, top = 0.dp, bottom = 0.dp),
+                    modifier = Modifier.height(36.dp),
+                ) {
+                    Icon(
+                        imageVector = if (feedShown) Icons.Filled.SwipeVertical else Icons.Outlined.SwipeVertical,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(Res.string.text_feed), maxLines = 1)
+                }
             }
         }
     }

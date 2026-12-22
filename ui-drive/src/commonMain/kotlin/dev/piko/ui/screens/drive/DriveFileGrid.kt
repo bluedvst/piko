@@ -1046,12 +1046,16 @@ internal fun SortButton(
 ) {
     var showMenu by remember { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { showMenu = true }) {
-            Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(tr("按${sortOrder.field.label}", "Sort by ${sortOrder.field.label}", "${sortOrder.field.label}順", "${sortOrder.field.label} 정렬", "依${sortOrder.field.label}排序"))
-            Spacer(modifier = Modifier.width(2.dp))
-            SortDirectionIcon(sortOrder, modifier = Modifier.size(16.dp))
+        val sortLabel = tr("按${sortOrder.field.label}", "Sort by ${sortOrder.field.label}", "${sortOrder.field.label}順", "${sortOrder.field.label} 정렬", "依${sortOrder.field.label}排序")
+        val directionLabel = if (sortOrder.isAscending) tr("升序", "Ascending", "昇順", "오름차순", "遞增") else tr("降序", "Descending", "降順", "내림차순", "遞減")
+        dev.piko.ui.components.FileActionButton(if (sortOrder.isAscending) "arrow.up" else "arrow.down", "$sortLabel, $directionLabel", { showMenu = true }, title = sortLabel, width = 158) {
+            TextButton(onClick = { showMenu = true }) {
+                Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(tr("按${sortOrder.field.label}", "Sort by ${sortOrder.field.label}", "${sortOrder.field.label}順", "${sortOrder.field.label} 정렬", "依${sortOrder.field.label}排序"))
+                Spacer(modifier = Modifier.width(2.dp))
+                SortDirectionIcon(sortOrder, modifier = Modifier.size(16.dp))
+            }
         }
         PikoDropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
             val fields = PikoSortField.entries
