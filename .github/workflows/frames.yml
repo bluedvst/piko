@@ -28,17 +28,18 @@ jobs:
               im.save(buf,"JPEG",quality=84)
               data=base64.b64encode(buf.getvalue()).decode()
               for i in range(0,len(data),4000): print("jpeg",name,data[i:i+4000])
-          for f in pathlib.Path(".").glob("*.png"):
-              im=Image.open(f).convert("RGB")
-              im.thumbnail((320,700))
-              dump(f.stem,im)
-          print(pathlib.Path("record.log").read_text()[-700:])
-          subprocess.run([ff,"-hide_banner","-i","drag.mp4","-an","-vf","fps=1/3,scale=128:-2","thumb%03d.jpg"],check=True)
-          images=sorted(pathlib.Path(".").glob("thumb*.jpg"))
-          im=Image.new("RGB",(1280,300*((len(images)+9)//10)))
-          for i,p in enumerate(images):
-              x,y=(i%10)*128,(i//10)*300
-              im.paste(Image.open(p),(x,y))
-              ImageDraw.Draw(im).text((x,y+280),str(i*3),fill="white")
-          dump("timeline",im)
+          for t in [115,127,143]:
+              subprocess.run([ff,'-loglevel','error','-ss',str(t),'-i','drag.mp4','-t','6','-vf','fps=8,crop=iw:310:0:ih-310,scale=250:-2',f'b{t}%04d.jpg'],check=True)
+              im=Image.new("RGB",(1000,1020))
+              for i,p in enumerate(sorted(pathlib.Path(".").glob(f'b{t}*.jpg'))):
+                  x,y=i%4*250,i//4*85
+                  im.paste(Image.open(p),(x,y))
+                  ImageDraw.Draw(im).text((x,y+67),str(t+i/8),fill="white")
+              dump(str(t),im)
+          subprocess.run([ff,'-loglevel','error','-ss','114','-i','drag.mp4','-t','47','-an','-c:v','libx264','-preset','veryfast','-crf','17','-pix_fmt','yuv420p','-fps_mode','vfr','-movflags','+faststart','Piko-NativeTabs-Drag.mp4'],check=True)
           PY
+      - uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          name: Piko-NativeTabs-Drag.mp4
+          path: frames/Piko-NativeTabs-Drag.mp4
