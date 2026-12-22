@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   simulator-tests:
-    runs-on: xcode-27
+    runs-on: macos-15
     timeout-minutes: 90
     env:
       GRADLE_OPTS: '-Dorg.gradle.daemon=false'
@@ -53,7 +53,7 @@ jobs:
       # setup-gradle 只缓存 ~/.gradle，不缓存 ~/.konan（K/N 编译器、LLVM 与系统框架静态缓存）。
       # 按系统架构、Xcode 构建号与依赖版本哈希缓存，避免每次重下工具链并重编平台库缓存。
       - name: Cache Kotlin/Native
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: ~/.konan
           key: konan-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode-ver.outputs.kotlin }}-${{ steps.xcode-ver.outputs.build }}-${{ hashFiles('gradle/libs.versions.toml', 'shared/src/nativeInterop/**', 'pikpak-kotlin/gradle/libs.versions.toml', 'pikpak-kotlin/src/**') }}
