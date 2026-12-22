@@ -1,4 +1,4 @@
-name: Native tab drag recording
+name: Bounded native tab recording
 
 # 可复用模拟器测试工作流：由 test.yml 在主干推送、PR 与发版门控中调用，也保留面板手动独立触发入口。
 on:
@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   simulator-tests:
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 90
     env:
       GRADLE_OPTS: '-Dorg.gradle.daemon=false'
@@ -177,7 +177,8 @@ jobs:
           subprocess.run(['xcrun', 'simctl', 'boot', device['udid']], check=True)
           PY
 
-      - name: Verify simulator launch
+      - name: Boot and install
+        timeout-minutes: 12
         shell: bash
         run: |
           set -euo pipefail
@@ -195,19 +196,45 @@ jobs:
           mkdir -p "$dir" "$out"
           cp testdata/media/control-mpeg4-aac.mp4 "$dir/play.mp4"
           xcrun simctl ui "$device" appearance light
-          xcrun simctl io "$device" recordVideo --codec=h264 "$out/drag.mp4" > "$RUNNER_TEMP/record.log" 2>&1 &
-          recorder=$!
-          sleep 2
-          set +e
-          xcodebuild -project iosApp/Piko.xcodeproj -scheme Piko -configuration Debug \
-            -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/piko-ios" \
-            -parallel-testing-enabled NO -only-testing:PikoUITests/NativeTabDragTests/testDrag \
-            test-without-building 2>&1 | tee "$RUNNER_TEMP/drag.log"
-          status=$?
-          kill -INT "$recorder"
-          wait "$recorder"
-          cat "$RUNNER_TEMP/record.log"
-          set -e
+      - name: Record drag with bounded XCTest and recorder lifetimes
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          python3 -u - <<'PY'
+          import os, pathlib, subprocess, signal, time
+          device=os.environ["PIKO_SIMULATOR_ID"]
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])
+          out=root/"frames"
+          def stop(proc, sig):
+              if proc.poll() is not None: return
+              os.killpg(proc.pid,sig)
+              try: proc.wait(timeout=12)
+              except subprocess.TimeoutExpired:
+                  os.killpg(proc.pid,signal.SIGTERM)
+                  try: proc.wait(timeout=6)
+                  except subprocess.TimeoutExpired: os.killpg(proc.pid,signal.SIGKILL)
+          with (out/"record.log").open("w") as log:
+              recorder=subprocess.Popen(["xcrun","simctl","io",device,"recordVideo","--codec=h264",str(out/"drag.mp4")],start_new_session=True, stdout=log, stderr=subprocess.STDOUT)
+              time.sleep(2)
+              cmd=["xcodebuild","-project","iosApp/Piko.xcodeproj","-scheme","Piko","-configuration","Debug","-destination","platform=iOS Simulator,id="+device,"-derivedDataPath",str(root/"piko-ios"),"-parallel-testing-enabled","NO","-only-testing:PikoUITests/NativeTabDragTests/testDrag","test-without-building"]
+              with (out/"drag.log").open("w") as trace:
+                  test=subprocess.Popen(cmd,start_new_session=True,stdout=trace,stderr=subprocess.STDOUT)
+                  try: test.wait(timeout=300)
+                  finally:
+                      stop(recorder,signal.SIGINT)
+                      stop(test,signal.SIGTERM)
+              print((out/"drag.log").read_text()[-6000:])
+              if test.returncode: raise SystemExit(1)
+          PY
+      - name: Capture preference variants
+        if: always() && env.PIKO_SIMULATOR_ID != ''
+        timeout-minutes: 4
+        shell: bash
+        run: |
+          device="$PIKO_SIMULATOR_ID"
+          bundle=dev.piko.pikpak.ios
+          out="$RUNNER_TEMP/frames"
+          mkdir -p "$out"
           function capture {
             xcrun simctl launch --terminate-running-process "$device" "$bundle" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN "$@"
             sleep 7
@@ -224,7 +251,7 @@ jobs:
           capture -PikoNativeTabsOff NO
           xcrun simctl io "$device" screenshot "$out/dark.png"
           test -s "$out/drag.mp4"
-          exit "$status"
+
       - uses: actions/upload-artifact@v6
         if: always()
         with:
