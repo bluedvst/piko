@@ -466,6 +466,27 @@ jobs:
           esac
           test "$(plutil -extract MinimumOSVersion raw "$RUNNER_TEMP/ipa-Info.plist")" = "15.0"
           test "$(plutil -extract CFBundleShortVersionString raw "$RUNNER_TEMP/ipa-Info.plist")" = "$VERSION"
+          if [[ "$GITHUB_REF" == "refs/heads/feature/ios-liquid-glass" ]]; then
+            CHECK="$RUNNER_TEMP/glass-check"
+            mkdir -p "$CHECK"
+            unzip -qo "$OUT" 'Payload/Piko.app/*' -d "$CHECK"
+            MAIN="$CHECK/Payload/Piko.app"
+            test -s "$MAIN/Assets.car"
+            plutil -extract CFBundleIcons.CFBundlePrimaryIcon xml1 -o - "$MAIN/Info.plist"
+            test ! -e "$MAIN/embedded.mobileprovision"
+            if codesign -dv "$MAIN/Piko" 2>"$CHECK/signature"; then
+              echo "Expected unsigned application" >&2
+              exit 1
+            fi
+            grep -q 'not signed at all' "$CHECK/signature"
+            {
+              echo "Commit $GITHUB_SHA"
+              echo "SDK $DT_SDK / minimum 15.0 / version $VERSION"
+              plutil -extract CFBundleIdentifier raw "$MAIN/Info.plist"
+              cat "$CHECK/signature"
+              shasum -a 256 "$OUT"
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
           ls -lh dist
 
       - name: Upload logs on failure
