@@ -23,23 +23,19 @@ interface IosHomeActions {
 
 interface IosHomeFactory {
     fun createBar(actions: IosHomeActions): UIViewController
-    fun renderBar(view: UIViewController, selected: Int, files: String, transfers: String, profile: String, badge: String, backdrop: Int)
+    fun renderBar(view: UIViewController, selected: Int, files: String, transfers: String, profile: String, badge: String)
 }
 
 object IosHomeBridge {
     private const val offKey = "PikoNativeTabsOff"
-    private const val styleKey = "PikoTabBackdrop"
     private val defaults get() = NSUserDefaults.standardUserDefaults
     private var supported by mutableStateOf(false)
     private var enabled by mutableStateOf(!defaults.boolForKey(offKey))
-    internal var style by mutableStateOf(defaults.integerForKey(styleKey).toInt().coerceIn(0, 2))
-        private set
 
     internal val preferences: GlassPreferences?
         get() = if (!supported) null else GlassPreferences(
-            enabled, renderer != null, style,
+            enabled, renderer != null,
             onEnabled = { enabled = it; defaults.setBool(!it, forKey = offKey) },
-            onStyle = { style = it.coerceIn(0, 2); defaults.setInteger(style.toLong(), forKey = styleKey) },
         )
 
     internal val activeRenderer get() = renderer.takeIf { enabled }
@@ -60,7 +56,6 @@ private class IosHomeRenderer(private val host: IosHomeFactory) : NativeHomeNavi
     override fun Bar(modifier: Modifier, selected: MainTab, badge: String, onClick: (MainTab) -> Unit) {
         val latest = rememberUpdatedState(onClick)
         val labels = tabs.map { it.title }
-        val backdrop = IosHomeBridge.style
         UIKitViewController(
             modifier = modifier,
             factory = {
@@ -71,7 +66,7 @@ private class IosHomeRenderer(private val host: IosHomeFactory) : NativeHomeNavi
                 })
             },
             update = { view ->
-                host.renderBar(view, tabs.indexOf(selected), labels[0], labels[1], labels[2], badge, backdrop)
+                host.renderBar(view, tabs.indexOf(selected), labels[0], labels[1], labels[2], badge)
             },
             properties = UIKitInteropProperties(
                 placedAsOverlay = true,

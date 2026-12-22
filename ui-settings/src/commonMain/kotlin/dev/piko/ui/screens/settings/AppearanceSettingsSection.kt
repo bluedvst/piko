@@ -207,30 +207,6 @@ internal fun AppearanceSettingsSection(
                         checked = glass.enabled,
                         onCheckedChange = glass.onEnabled,
                     )
-                    if (glass.enabled) {
-                        var showGlass by remember { mutableStateOf(false) }
-                        val title = tr("底栏背景", "Tab backdrop", "タブの背景", "탭 배경", "底欄背景")
-                        val options = listOf(
-                            tr("系统默认", "System default", "システム標準", "시스템 기본값", "系統預設"),
-                            tr("清透玻璃", "Clear glass", "クリアガラス", "투명 유리", "清透玻璃"),
-                            tr("模糊玻璃", "Regular glass", "標準ガラス", "반투명 유리", "模糊玻璃"),
-                        )
-                        SettingsNavigationRow(
-                            icon = Icons.Outlined.Tune, title = title,
-                            supporting = options[glass.style],
-                            onClick = { showGlass = true },
-                        )
-                        if (showGlass) {
-                            SettingsChoiceDialog(icon = Icons.Outlined.Tune, title = title, onDismiss = { showGlass = false }) {
-                                options.forEachIndexed { index, label ->
-                                    SettingsChoiceOption(title = label, selected = index == glass.style, onClick = {
-                                        glass.onStyle(index)
-                                        showGlass = false
-                                    })
-                                }
-                            }
-                        }
-                    }
                 }
                 if (matchEink) {
                     SettingsSwitchRow(
@@ -680,14 +656,11 @@ private fun ColorSwatch(
 class GlassPreferences(
     val enabled: Boolean,
     val available: Boolean,
-    val style: Int,
     val onEnabled: (Boolean) -> Unit,
-    val onStyle: (Int) -> Unit,
 )
 
 val LocalGlassPreferences = androidx.compose.runtime.compositionLocalOf<GlassPreferences?> { null }
 
 private fun matchesGlass(query: String) = matchesSettingsQuery(
-    query, "液态玻璃界面", "底栏背景", "清透玻璃", "模糊玻璃", "Liquid Glass", "Tab backdrop",
-    "Clear glass", "Regular glass", "リキッドグラス", "タブの背景", "리퀴드 글래스", "탭 배경", "液態玻璃介面", "底欄背景",
+    query, "液态玻璃界面", "Liquid Glass", "リキッドグラス", "리퀴드 글래스", "液態玻璃介面",
 )

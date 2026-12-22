@@ -33,9 +33,9 @@ final class PikoHomeFactory: NSObject, IosHomeFactory {
     }
 
     func renderBar(view: UIViewController, selected: Int32, files: String, transfers: String,
-                   profile: String, badge: String, backdrop: Int32) {
+                   profile: String, badge: String) {
         (view as? HomeTabs)?.applySelection(Int(selected), titles: [files, transfers, profile],
-                                            badge: badge, backdrop: Int(backdrop))
+                                            badge: badge)
     }
 }
 
@@ -45,8 +45,6 @@ final class PikoHomeFactory: NSObject, IosHomeFactory {
 @available(iOS 26.0, *)
 private final class HomeTabs: UITabBarController, UITabBarControllerDelegate {
     private let actions: IosHomeActions
-    private var backdropStyle = 0
-    private var backdropView: UIVisualEffectView?
 
     init(actions: IosHomeActions) {
         self.actions = actions
@@ -76,7 +74,7 @@ private final class HomeTabs: UITabBarController, UITabBarControllerDelegate {
         actions.activate(index: Int32(viewController.tabBarItem.tag))
     }
 
-    func applySelection(_ index: Int, titles: [String], badge: String, backdrop: Int) {
+    func applySelection(_ index: Int, titles: [String], badge: String) {
         guard let pages = viewControllers, pages.indices.contains(index) else { return }
         for (page, title) in zip(pages, titles) where page.tabBarItem.title != title {
             page.tabBarItem.title = title
@@ -85,29 +83,5 @@ private final class HomeTabs: UITabBarController, UITabBarControllerDelegate {
         let value = badge.isEmpty ? nil : badge
         if pages[1].tabBarItem.badgeValue != value { pages[1].tabBarItem.badgeValue = value }
         if selectedIndex != index { selectedIndex = index }
-        guard backdropStyle != backdrop else { return }
-        backdropStyle = backdrop
-        backdropView?.removeFromSuperview()
-        backdropView = nil
-        // The public UITabBar API does not expose the lens material. Keep the
-        // system bar untouched and adjust only the background below it.
-        if backdrop != 0 {
-            let glass = UIVisualEffectView(effect: UIGlassEffect(style: backdrop == 1 ? .clear : .regular))
-            glass.isUserInteractionEnabled = false
-            glass.accessibilityElementsHidden = true
-            glass.cornerConfiguration = .capsule()
-            view.insertSubview(glass, at: 0)
-            backdropView = glass
-            view.setNeedsLayout()
-        }
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        guard let backdropView else { return }
-        let frame = tabBar.convert(tabBar.bounds, to: view)
-        let height = min(60, frame.height)
-        backdropView.frame = CGRect(x: frame.minX + 24, y: frame.minY + 3,
-                                    width: max(0, frame.width - 48), height: height)
     }
 }

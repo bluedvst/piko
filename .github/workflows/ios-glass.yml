@@ -13,8 +13,8 @@ jobs:
     uses: ./.github/workflows/ios-ipa.yml
     with:
       version: '1.8.0'
-      artifact-name: Piko-1.8.0-NativeTabs-unsigned.ipa
-      version-code: '1008001'
+      artifact-name: Piko-1.8.0-NativeTabs-1008002-unsigned.ipa
+      version-code: '1008002'
   shared-ui:
     timeout-minutes: 60
     runs-on: ubuntu-latest
