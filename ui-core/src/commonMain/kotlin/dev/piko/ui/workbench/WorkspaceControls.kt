@@ -52,49 +52,46 @@ fun WorkspaceControls(compact: Boolean = false) {
         label = "tabBadgeScale",
     )
     val colors = MaterialTheme.colorScheme
-    val overviewLabel = tr("标签总览", "Tab overview", "タブ一覧", "탭 개요", "分頁總覽")
-    dev.piko.ui.components.FileActionButton(if (hasMultiple) "square.on.square" else "square", "$overviewLabel, $count", show, title = count.toString(), width = 62, emphasized = model.tabButtonEmphasized) {
-        IconButton(
-            onClick = show,
-            modifier = Modifier.semantics { contentDescription = tr("标签总览", "Tab overview", "タブ一覧", "탭 개요", "分頁總覽") },
+    IconButton(
+        onClick = show,
+        modifier = Modifier.semantics { contentDescription = tr("标签总览", "Tab overview", "タブ一覧", "탭 개요", "分頁總覽") },
+    ) {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                },
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (hasMultiple) {
-                    Box(
-                        modifier = Modifier
-                            .size(20.dp)
-                            .offset(x = 3.dp, y = (-3).dp)
-                            .border(1.5.dp, colors.primary.copy(alpha = 0.55f), RoundedCornerShape(6.dp)),
-                    )
-                }
-                Surface(
+            if (hasMultiple) {
+                Box(
                     modifier = Modifier
-                        .size(22.dp)
-                        .then(if (hasMultiple) Modifier.offset(x = (-1).dp, y = 1.dp) else Modifier),
-                    shape = RoundedCornerShape(6.dp),
-                    color = if (hasMultiple) colors.secondaryContainer else Color.Transparent,
-                    contentColor = if (hasMultiple) colors.onSecondaryContainer else LocalContentColor.current,
-                    border = BorderStroke(
-                        width = 1.8.dp,
-                        color = if (hasMultiple) colors.primary else LocalContentColor.current,
-                    ),
-                ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "$count",
-                            style = MaterialTheme.typography.labelMedium.tabular,
-                            fontWeight = if (hasMultiple) FontWeight.Bold else FontWeight.Medium,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
+                        .size(20.dp)
+                        .offset(x = 3.dp, y = (-3).dp)
+                        .border(1.5.dp, colors.primary.copy(alpha = 0.55f), RoundedCornerShape(6.dp)),
+                )
+            }
+            Surface(
+                modifier = Modifier
+                    .size(22.dp)
+                    .then(if (hasMultiple) Modifier.offset(x = (-1).dp, y = 1.dp) else Modifier),
+                shape = RoundedCornerShape(6.dp),
+                color = if (hasMultiple) colors.secondaryContainer else Color.Transparent,
+                contentColor = if (hasMultiple) colors.onSecondaryContainer else LocalContentColor.current,
+                border = BorderStroke(
+                    width = 1.8.dp,
+                    color = if (hasMultiple) colors.primary else LocalContentColor.current,
+                ),
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "$count",
+                        style = MaterialTheme.typography.labelMedium.tabular,
+                        fontWeight = if (hasMultiple) FontWeight.Bold else FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
         }

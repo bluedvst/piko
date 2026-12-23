@@ -118,6 +118,7 @@ import dev.piko.ui.components.PinnedPriority
 import dev.piko.ui.components.PrimaryActionFab
 import dev.piko.ui.components.SheetAction
 import dev.piko.ui.components.TooltipIconButton
+import dev.piko.ui.components.iconBarItem
 import dev.piko.ui.components.islandTopStart
 import dev.piko.ui.i18n.stringResource
 import dev.piko.ui.platform.ShortcutModifier
@@ -448,34 +449,22 @@ internal fun DriveCompactHeader(
                         { TooltipIconButton(Icons.Outlined.Close, tr("结束查重", "End duplicate search", "重複検索を終了", "중복 검색 종료", "結束重複檔案搜尋"), onCloseContext) }
                     }
                     atOriginBoundary -> {
-                        {
-                            val label = tr("返回", "Back", "戻る", "뒤로", "返回")
-                            dev.piko.ui.components.FileActionButton("chevron.backward", label, onLeaveLibrary) {
-                                TooltipIconButton(Icons.AutoMirrored.Outlined.ArrowBack, label, onLeaveLibrary)
-                            }
-                        }
+                        { TooltipIconButton(Icons.AutoMirrored.Outlined.ArrowBack, tr("返回", "Back", "戻る", "뒤로", "返回"), onLeaveLibrary) }
                     }
                     folderStack.size > rootDepth -> {
                         {
-                            dev.piko.ui.components.FileActionButton("chevron.backward", tr("返回上一级", "Go to parent", "上の階層へ戻る", "상위 폴더로 이동", "返回上一層"), state::navigateUp) {
-                                TooltipIconButton(
-                                    icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    label = tr("返回上一级", "Go to parent", "上の階層へ戻る", "상위 폴더로 이동", "返回上一層"),
-                                    onClick = state::navigateUp,
-                                    shortcut = if (shortcuts == ShortcutModifier.Command) "⌘↑" else "Alt+↑",
-                                )
-                            }
+                            TooltipIconButton(
+                                icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                                label = tr("返回上一级", "Go to parent", "上の階層へ戻る", "상위 폴더로 이동", "返回上一層"),
+                                onClick = state::navigateUp,
+                                shortcut = if (shortcuts == ShortcutModifier.Command) "⌘↑" else "Alt+↑",
+                            )
                         }
                     }
                     else -> null
                 },
                 actions = listOf(
-                    BarItem("search", 30, listOf(SheetAction(Icons.Outlined.Search, tr("搜索", "Search", "検索", "검색", "搜尋"), state::openSearch))) {
-                        val label = tr("搜索", "Search", "検索", "검색", "搜尋")
-                        dev.piko.ui.components.FileActionButton("magnifyingglass", label, state::openSearch) {
-                            TooltipIconButton(Icons.Outlined.Search, label, state::openSearch, shortcut = shortcuts.label("F"))
-                        }
-                    },
+                    iconBarItem(Icons.Outlined.Search, tr("搜索", "Search", "検索", "검색", "搜尋"), state::openSearch, priority = 30, shortcut = shortcuts.label("F"), key = "search"),
                 ),
             )
         }
@@ -718,19 +707,16 @@ internal fun DriveAddFabMenu(
             expanded = expanded,
             modifier = Modifier.offset(x = 16.dp, y = 16.dp),
             button = {
-                val fabLabel = if (expanded) tr("收起", "Collapse", "折りたたむ", "접기", "收合") else tr("快捷操作", "Quick actions", "クイック操作", "빠른 작업", "快速操作")
-                dev.piko.ui.components.FileActionButton(if (expanded) "xmark" else "plus", fabLabel, { expanded = !expanded }, width = 56, height = 56, emphasized = true) {
-                    ToggleFloatingActionButton(
-                        checked = expanded,
-                        onCheckedChange = { expanded = it },
-                    ) {
-                        val icon by remember { derivedStateOf { if (checkedProgress > 0.5f) Icons.Filled.Close else Icons.Filled.Add } }
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = fabLabel,
-                            modifier = Modifier.animateIcon({ checkedProgress }),
-                        )
-                    }
+                ToggleFloatingActionButton(
+                    checked = expanded,
+                    onCheckedChange = { expanded = it },
+                ) {
+                    val icon by remember { derivedStateOf { if (checkedProgress > 0.5f) Icons.Filled.Close else Icons.Filled.Add } }
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = if (expanded) tr("收起", "Collapse", "折りたたむ", "접기", "收合") else tr("快捷操作", "Quick actions", "クイック操作", "빠른 작업", "快速操作"),
+                        modifier = Modifier.animateIcon({ checkedProgress }),
+                    )
                 }
             },
         ) {

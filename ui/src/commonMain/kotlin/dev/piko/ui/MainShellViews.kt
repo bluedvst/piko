@@ -334,9 +334,6 @@ internal fun MainHomeContent(
 
         // 全屏信息流盖在文件工作区之上时撤掉底下标签栏/地址栏的标题栏登记，改由信息流顶栏单独接管
         CompositionLocalProvider(
-            dev.piko.ui.components.LocalNativeFileButtons provides
-                (if (useNative && onHome && currentTab == MainTab.FILES && !feedFullScreen && !selectingFiles)
-                    renderer as? dev.piko.ui.components.NativeFileButtons else null),
             LocalWindowCaption provides if (feedFullScreen) null else LocalWindowCaption.current,
         ) {
             NavigationSuiteScaffold(

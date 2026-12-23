@@ -28,35 +28,6 @@ final class PikoHomeFactory: NSObject, IosHomeFactory {
         IosHomeBridge.shared.registerFactory(factory: available ? self : nil)
     }
 
-    func createFileButton(symbol: String, label: String, title: String, emphasized: Bool,
-                          actions: IosHomeActions) -> UIViewController {
-        var config: UIButton.Configuration = emphasized ? .prominentGlass() : .glass()
-        config.cornerStyle = .capsule
-        config.contentInsets = .zero
-        config.imagePadding = title.isEmpty ? 0 : 5
-        if !symbol.isEmpty {
-            config.image = UIImage(systemName: symbol)
-            config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(
-                pointSize: title.isEmpty ? 18 : 14, weight: .medium)
-        }
-        if !title.isEmpty {
-            config.title = title
-            config.titleLineBreakMode = .byTruncatingTail
-            config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
-                var result = incoming
-                result.font = UIFont.preferredFont(forTextStyle: .subheadline)
-                return result
-            }
-        }
-        let button = UIButton(configuration: config, primaryAction: nil)
-        button.accessibilityLabel = label
-        button.accessibilityIdentifier = "piko.drive." + symbol
-        button.addAction(UIAction { _ in actions.activate(index: 0) }, for: .primaryActionTriggered)
-        let host = UIViewController()
-        host.view = button
-        return host
-    }
-
     func createBar(actions: IosHomeActions) -> UIViewController {
         HomeTabs(actions: actions)
     }

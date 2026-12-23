@@ -22,7 +22,6 @@ interface IosHomeActions {
 }
 
 interface IosHomeFactory {
-    fun createFileButton(symbol: String, label: String, title: String, emphasized: Boolean, actions: IosHomeActions): UIViewController
     fun createBar(actions: IosHomeActions): UIViewController
     fun renderBar(view: UIViewController, selected: Int, files: String, transfers: String, profile: String, badge: String)
 }
@@ -52,26 +51,7 @@ object IosHomeBridge {
 
 private val tabs = listOf(MainTab.FILES, MainTab.TRANSFERS, MainTab.SETTINGS)
 
-private class IosHomeRenderer(private val host: IosHomeFactory) : NativeHomeNavigation, dev.piko.ui.components.NativeFileButtons {
-    @Composable
-    override fun Button(modifier: Modifier, symbol: String, label: String, title: String, emphasized: Boolean, onClick: () -> Unit) {
-        val latest = rememberUpdatedState(onClick)
-        androidx.compose.runtime.key(symbol, label, title, emphasized) {
-            UIKitViewController(
-                modifier = modifier,
-                factory = {
-                    host.createFileButton(symbol, label, title, emphasized, object : IosHomeActions {
-                        override fun activate(index: Int) { latest.value.invoke() }
-                    })
-                },
-                properties = UIKitInteropProperties(
-                    placedAsOverlay = true,
-                    isNativeAccessibilityEnabled = true,
-                ),
-            )
-        }
-    }
-
+private class IosHomeRenderer(private val host: IosHomeFactory) : NativeHomeNavigation {
     @Composable
     override fun Bar(modifier: Modifier, selected: MainTab, badge: String, onClick: (MainTab) -> Unit) {
         val latest = rememberUpdatedState(onClick)
