@@ -1,4 +1,4 @@
-name: Archive Piko native tabs only
+name: Piko 1008004 archive macos-15
 on:
   push:
     branches: [build/ios-tabs-only-1008004]
@@ -154,7 +154,7 @@ jobs:
           path: |
             ${{ runner.temp }}/*.log
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 5
 
       - uses: actions/upload-artifact@v7
         with:
