@@ -1,0 +1,165 @@
+name: Archive Piko native tabs only
+on:
+  push:
+    branches: [build/ios-tabs-only-1008004]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 35
+    env:
+      VERSION: '1.8.0'
+      VERSION_CODE: '1008004'
+      CONFIGURATION_NAME: Release
+      HAS_SIGNING: 'false'
+      PIKO_SKIP_KOTLIN_BUILD: 'YES'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: c221d9e10623ce174512d82b6e97296ec24672df
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - run: xcodebuild -version
+      - uses: actions/download-artifact@v8
+        with:
+          name: pikokit-prelinked-51078542363
+          github-token: ${{ github.token }}
+          run-id: 51078542363
+          path: ${{ runner.temp }}
+      - name: Cache MobileVLCKit SDK
+        uses: actions/cache@v5
+        with:
+          path: iosApp/build/mobilevlckit-3.7.3
+          key: mobilevlckit-3.7.3-${{ hashFiles('scripts/prepare_mobile_vlc.py') }}
+
+      - name: Install XcodeGen, generate project and stage PikoKit
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          (cd iosApp && xcodegen generate && ls -d Piko.xcodeproj)
+
+          SDK_NAME="$(cd iosApp && xcodebuild -project Piko.xcodeproj -scheme Piko -configuration "$CONFIGURATION_NAME" -destination "generic/platform=iOS" -showBuildSettings | awk -F ' = ' '$1 ~ /^[[:space:]]*SDK_NAME$/ {print $2; exit}')"
+          test -n "$SDK_NAME"
+          echo "Resolved Xcode SDK_NAME=$SDK_NAME"
+
+          BUNDLE_EXTRACT="$RUNNER_TEMP/pikokit-extracted"
+          rm -rf "$BUNDLE_EXTRACT"
+          mkdir -p "$BUNDLE_EXTRACT"
+          tar -C "$BUNDLE_EXTRACT" -xzf "$RUNNER_TEMP/pikokit-prelinked.tar.gz"
+
+          XCODE_FW_DIR="ui/build/xcode-frameworks/$CONFIGURATION_NAME/$SDK_NAME"
+          rm -rf "$XCODE_FW_DIR" ui/build/prelinked-compose-resources
+          mkdir -p "$XCODE_FW_DIR" ui/build/prelinked-compose-resources
+          cp -R "$BUNDLE_EXTRACT/PikoKit.framework" "$XCODE_FW_DIR/PikoKit.framework"
+          cp -R "$BUNDLE_EXTRACT/compose-resources" "ui/build/prelinked-compose-resources/compose-resources"
+          test -f "$XCODE_FW_DIR/PikoKit.framework/PikoKit"
+          test -d "ui/build/prelinked-compose-resources/compose-resources"
+
+      - name: Archive unsigned app
+        if: env.HAS_SIGNING != 'true'
+        working-directory: iosApp
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project Piko.xcodeproj \
+            -scheme Piko \
+            -configuration "$CONFIGURATION_NAME" \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/Piko-unsigned.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY= \
+            "MARKETING_VERSION=$VERSION" \
+            "CURRENT_PROJECT_VERSION=$VERSION_CODE" \
+            "PIKO_BUNDLE_ID=${PIKO_BUNDLE_ID:-dev.piko.pikpak.ios}" \
+            "PIKO_SKIP_KOTLIN_BUILD=YES" \
+            2>&1 | tee "$RUNNER_TEMP/archive-unsigned.log"
+
+      - name: Collect and verify IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          OUT="dist/piko-ios-arm64-$VERSION.ipa"
+          shopt -s nullglob
+          if [ "$HAS_SIGNING" = 'true' ]; then
+            signed_ipas=("$RUNNER_TEMP"/export/*.ipa)
+            test "${#signed_ipas[@]}" -gt 0
+            cp "${signed_ipas[0]}" "$OUT"
+          else
+            APP="$RUNNER_TEMP/Piko-unsigned.xcarchive/Products/Applications/Piko.app"
+            test -f "$APP/Piko"
+            rm -rf "$RUNNER_TEMP/unsigned"
+            mkdir -p "$RUNNER_TEMP/unsigned/Payload"
+            cp -R "$APP" "$RUNNER_TEMP/unsigned/Payload/"
+            (cd "$RUNNER_TEMP/unsigned" && zip -qry "$GITHUB_WORKSPACE/$OUT" Payload)
+          fi
+          test -s "$OUT"
+          unzip -l "$OUT" "Payload/Piko.app/Piko" > /dev/null
+          unzip -l "$OUT" "Payload/Piko.app/Frameworks/MobileVLCKit.framework/MobileVLCKit" > /dev/null
+          unzip -l "$OUT" "Payload/Piko.app/COPYING.txt" > /dev/null
+          unzip -l "$OUT" "Payload/Piko.app/compose-resources/*" > /dev/null
+          unzip -l "$OUT" "Payload/Piko.app/silero_vad_v5_16k.fp16" > /dev/null
+          unzip -p "$OUT" "Payload/Piko.app/Info.plist" > "$RUNNER_TEMP/ipa-Info.plist"
+          DT_SDK="$(plutil -extract DTSDKName raw "$RUNNER_TEMP/ipa-Info.plist")"
+          echo "DTSDKName=$DT_SDK"
+          case "$DT_SDK" in
+            iphoneos26*|iphoneos27*) ;;
+            *) echo "Expected SDK 26 or 27, got $DT_SDK" >&2; exit 1 ;;
+          esac
+          test "$(plutil -extract MinimumOSVersion raw "$RUNNER_TEMP/ipa-Info.plist")" = "15.0"
+          test "$(plutil -extract CFBundleShortVersionString raw "$RUNNER_TEMP/ipa-Info.plist")" = "$VERSION"
+          if [[ "$GITHUB_REF" == "refs/heads/build/ios-tabs-only-1008004" ]]; then
+            CHECK="$RUNNER_TEMP/glass-check"
+            mkdir -p "$CHECK"
+            unzip -qo "$OUT" 'Payload/Piko.app/*' -d "$CHECK"
+            MAIN="$CHECK/Payload/Piko.app"
+            test -s "$MAIN/Assets.car"
+            plutil -extract CFBundleIcons.CFBundlePrimaryIcon xml1 -o - "$MAIN/Info.plist"
+            test ! -e "$MAIN/embedded.mobileprovision"
+            if codesign -dv "$MAIN/Piko" 2>"$CHECK/signature"; then
+              echo "Expected unsigned application" >&2
+              exit 1
+            fi
+            grep -q 'not signed at all' "$CHECK/signature"
+            {
+              echo "Commit $(git rev-parse HEAD)"
+              plutil -extract CFBundleVersion raw "$MAIN/Info.plist"
+              file "$MAIN/Piko"
+              grep -aq UITabBarController "$MAIN/Piko"
+              test "$(plutil -extract CFBundleVersion raw "$MAIN/Info.plist")" = "1008004"
+              if grep -aq 'createFileButton' "$MAIN/Piko"; then exit 1; fi
+              echo "Verified native tabs with original file browser"
+              unzip -t "$OUT" > "$RUNNER_TEMP/crc.log"
+              tail -1 "$RUNNER_TEMP/crc.log"
+              if grep -aq PikoTabBackdrop "$MAIN/Piko"; then exit 1; fi
+              echo "SDK $DT_SDK / minimum 15.0 / version $VERSION"
+              plutil -extract CFBundleIdentifier raw "$MAIN/Info.plist"
+              cat "$CHECK/signature"
+              shasum -a 256 "$OUT"
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          ls -lh dist
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ios-build-logs-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Piko-1.8.0-NativeTabs-1008004-unsigned.ipa
+          path: dist/piko-ios-arm64-1.8.0.ipa
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
