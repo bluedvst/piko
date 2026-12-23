@@ -1,7 +1,7 @@
-name: Archive verified file controls
+name: Archive Piko native tabs only
 on:
   push:
-    branches: [build/ios-drive-archive]
+    branches: [build/ios-restore-tabs]
 permissions:
   contents: read
   actions: read
@@ -11,23 +11,23 @@ jobs:
     timeout-minutes: 35
     env:
       VERSION: '1.8.0'
-      VERSION_CODE: '1008003'
+      VERSION_CODE: '1008004'
       CONFIGURATION_NAME: Release
       HAS_SIGNING: 'false'
       PIKO_SKIP_KOTLIN_BUILD: 'YES'
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: 207a476ba59c44c69781edd47d8b7968d1177dc5
+          ref: c221d9e10623ce174512d82b6e97296ec24672df
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
       - run: xcodebuild -version
       - uses: actions/download-artifact@v8
         with:
-          name: pikokit-prelinked-51137464609
+          name: pikokit-prelinked-51078542363
           github-token: ${{ github.token }}
-          run-id: 51137464609
+          run-id: 51078542363
           path: ${{ runner.temp }}
       - name: Cache MobileVLCKit SDK
         uses: actions/cache@v5
@@ -114,7 +114,7 @@ jobs:
           esac
           test "$(plutil -extract MinimumOSVersion raw "$RUNNER_TEMP/ipa-Info.plist")" = "15.0"
           test "$(plutil -extract CFBundleShortVersionString raw "$RUNNER_TEMP/ipa-Info.plist")" = "$VERSION"
-          if [[ "$GITHUB_REF" == "refs/heads/build/ios-drive-archive" ]]; then
+          if [[ "$GITHUB_REF" == "refs/heads/build/ios-restore-tabs" ]]; then
             CHECK="$RUNNER_TEMP/glass-check"
             mkdir -p "$CHECK"
             unzip -qo "$OUT" 'Payload/Piko.app/*' -d "$CHECK"
@@ -132,9 +132,9 @@ jobs:
               plutil -extract CFBundleVersion raw "$MAIN/Info.plist"
               file "$MAIN/Piko"
               grep -aq UITabBarController "$MAIN/Piko"
-              grep -Fq 'piko.drive.' iosApp/Piko/PikoHomeBar.swift
-              grep -aq 'createFileButton' "$MAIN/Piko"
-              echo "Verified exported button factory"
+              test "$(plutil -extract CFBundleVersion raw "$MAIN/Info.plist")" = "1008004"
+              if grep -aq 'createFileButton' "$MAIN/Piko"; then exit 1; fi
+              echo "Verified native tabs with original file browser"
               unzip -t "$OUT" > "$RUNNER_TEMP/crc.log"
               tail -1 "$RUNNER_TEMP/crc.log"
               if grep -aq PikoTabBackdrop "$MAIN/Piko"; then exit 1; fi
@@ -158,7 +158,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Piko-1.8.0-DriveGlass-1008003-unsigned.ipa
+          name: Piko-1.8.0-NativeTabs-1008004-unsigned.ipa
           path: dist/piko-ios-arm64-1.8.0.ipa
           archive: false
           if-no-files-found: error
